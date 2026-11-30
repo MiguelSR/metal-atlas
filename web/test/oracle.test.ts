@@ -529,6 +529,37 @@ describe("refine: the question's own cues", () => {
   });
 });
 
+describe("refine: one band's facts", () => {
+  // owner's report, 2026-11-30: "Where's the band Elessvr from?" was unsupported; the band card answers it
+  const facts: Vocabulary = {
+    ...fuzzy,
+    isBand: (n) => fuzzy.isBand(n) || ["elessvr", "metal church", "children of bodom"].includes(n),
+    closestBand: (n) => (n === "elesvr" ? "Elessvr" : (fuzzy.closestBand?.(n) ?? null)),
+  };
+  const read = (question: string): Query => refine(question, facts);
+
+  it("reads where a band is from, its genre, when it was formed", () => {
+    expect(read("Where's the band Elessvr from?")).toEqual({ intent: "bands", band: "Elessvr" });
+    expect(read("¿De dónde es la banda Iron Maiden?")).toEqual({ intent: "bands", band: "Iron Maiden" });
+    expect(read("What genre is Opeth?")).toEqual({ intent: "bands", band: "Opeth" });
+    expect(read("¿Cuándo se formó Bathory?")).toEqual({ intent: "bands", band: "Bathory" });
+    expect(read("where is children of bodom from")).toEqual({ intent: "bands", band: "children of bodom" });
+  });
+
+  it("keeps stripped words that belong to the name, and reads misspelt or unknown names", () => {
+    expect(read("Where is Metal Church from?")).toEqual({ intent: "bands", band: "Metal Church" });
+    expect(read("Where's Elesvr from?")).toEqual({ intent: "bands", band: "Elessvr" });
+    expect(read("¿De dónde es Zzqxwv?")).toEqual({ intent: "bands", band: "Zzqxwv" });
+  });
+
+  it("reads a question that is only a capitalized band name, but not a genre, a country or many bands", () => {
+    expect(read("Elessvr")).toEqual({ intent: "bands", band: "Elessvr" });
+    expect(read("Death")).toEqual({ intent: "bands", genre: ["death"] });
+    expect(read("¿De dónde son las bandas de Nuclear Blast?")).not.toHaveProperty("band");
+    expect(read("who is the drummer of Slayer")).toMatchObject({ intent: "lineup", band: "Slayer" });
+  });
+});
+
 describe("refine: places, rankings and limits", () => {
   it("reads only what the question says", () => {
     expect(rules("Bandas de thrash de Murcia")).toEqual({

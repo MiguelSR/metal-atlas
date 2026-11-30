@@ -390,6 +390,58 @@ function trailingBand(question: string, vocab: Vocabulary): { band: string; writ
   return { band: vocab.closestBand?.(folded) ?? written, written };
 }
 
+/** A question about one band's facts: where it is from, its genre, when it was formed ("Where's Elessvr from?"). */
+const FACTS =
+  /\bwhere(?:'s|s)?\b.*\b(?:from|based)\b|\bwhat (?:genre|style|kind of (?:music|metal))\b|\bwhen (?:was|were|did)\b.*\b(?:formed|founded|form|start|started|created)\b|\b(?:tell me|info(?:rmation)?|facts) about\b|\bwhat country\b|\bwho (?:is|are|was|were)\b|\bde donde (?:es|son|era|eran|viene|vienen|proviene|provienen|procede|proceden|sale|salen)\b|\bque (?:genero|estilo|tipo de (?:musica|metal)) (?:toca|tocan|hace|hacen|es|son|practica|practican)\b|\bcuando se (?:formo|formaron|fundo|fundaron|creo|crearon)\b|\ben que ano se form|\b(?:hablame|cuentame|informacion|info|datos) (?:de|del|sobre)\b|\bde que pais (?:es|son|era|eran)\b/;
+/** Words around the band's name in such a question, stripped from both ends of it ("Where's | Elessvr | from?"). */
+const FACT_WORDS = new Set(
+  (
+    "where wheres when what tell me info information facts about country from based originally come comes came " +
+    "is are was were does do did genre style kind type of music metal play plays formed founded form start started " +
+    "created who the band group a an de donde es son era eran viene vienen proviene provienen procede proceden sale " +
+    "salen que genero estilo tipo musica toca tocan hace hacen practica practican cuando se formo formaron fundo " +
+    "fundaron creo crearon en ano hablame cuentame informacion datos sobre del la el los banda grupo pais"
+  ).split(" "),
+);
+
+/**
+ * The band a facts question is about ("¿De dónde es la banda Barón Rojo?"), or a question that is only a band's name:
+ * the band as known, the closest one if misspelt, or the name as written (the answer then says no band is called so).
+ */
+function factsBand(question: string, q: string, vocab: Vocabulary): string | undefined {
+  // "bands", "bandas": about many bands ("¿De dónde son las bandas de Nuclear Blast?"), not one
+  if (/\b(?:bandas|grupos|bands|groups)\b/.test(q)) return undefined;
+  const tokens = question
+    .split(/[\s¿?¡!,;:"“”«»()]+/)
+    .filter(Boolean)
+    .map((token) => token.replace(/['’]s$/, ""));
+  const whole = tokens.join(" ");
+  if (!FACTS.test(q)) {
+    // only a capitalized band name ("Emperor"); not a genre or a country ("Death", "black metal", "Spain")
+    const folded = fold(whole);
+    const plain = genreOnly(folded) || !!vocab.country(folded) || !/^[\p{Lu}\p{N}]/u.test(whole);
+    return !plain && vocab.isBand(folded) ? whole : undefined;
+  }
+  let first = 0;
+  let last = tokens.length;
+  while (first < last && FACT_WORDS.has(fold(tokens[first]!))) first++;
+  while (last > first && FACT_WORDS.has(fold(tokens[last - 1]!))) last--;
+  if (first === last || last - first > 6) return undefined;
+  // the longest band made of what is left plus stripped words next to it ("Metal Church": "metal" was stripped)
+  let best: string | undefined;
+  for (let i = first; i >= 0; i--) {
+    for (let j = last; j <= tokens.length; j++) {
+      const candidate = tokens.slice(i, j).join(" ");
+      if (vocab.isBand(fold(candidate)) && (!best || candidate.length > best.length)) best = candidate;
+    }
+  }
+  if (best) return best;
+  const written = tokens.slice(first, last).join(" ");
+  const folded = fold(written);
+  if (genreOnly(folded) || vocab.country(folded) || NOT_A_NAME.has(folded) || YEAR.test(folded)) return undefined;
+  return vocab.closestBand?.(folded) ?? written;
+}
+
 const ORDINALS: [RegExp, number][] = [
   [/^(?:segund[oa]|second|2nd|2o|2a)$/, 2],
   [/^(?:tercer[oa]?|third|3rd|3o|3a)$/, 3],
@@ -532,6 +584,11 @@ export function refine(question: string, vocab: Vocabulary): Query {
   else if (group) query.intent = "top";
   else if (count) query.intent = "count";
   if (query.intent === "top") query.groupBy = group ?? "country";
+  // one band's facts: its card says where it is from, its genre, year and status
+  if (query.intent === "bands" && !memberBands) {
+    const band = factsBand(question, q, vocab);
+    if (band) return { intent: "bands", band };
+  }
 
   // ---------- band names: "que se llame Slayer", "cuyo nombre empiece por Killer" ----------
   const byName = query.intent === "albums" || query.intent === "lineup" ? null : nameIn(question);

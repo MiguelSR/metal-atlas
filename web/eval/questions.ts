@@ -259,4 +259,21 @@ export const QUESTIONS: [question: string, expected: Partial<Query>][] = [
     "penúltimo disco de Slayer",
     { intent: "albums", band: "Slayer", sort: "newest", limit: 1, offset: 1, albumType: "Full-length" },
   ],
+  // facts about one band (owner's report, 2026-11-30: "Where's the band Elessvr from?" was unsupported); held out first:
+  // 14/16 before tuning
+  ["Where's the band Elessvr from?", { intent: "bands", band: "Elessvr" }],
+  ["Where are Iron Maiden from?", { intent: "bands", band: "Iron Maiden" }],
+  ["where is children of bodom from", { intent: "bands", band: "children of bodom" }],
+  ["¿De dónde es Rosalía?", { intent: "bands", band: "Rozalia" }], // not in the data: the closest band
+  ["¿De dónde son Mägo de Oz?", { intent: "bands", band: "Mägo de Oz" }],
+  ["de donde es la banda Barón Rojo", { intent: "bands", band: "Barón Rojo" }],
+  ["What genre is Opeth?", { intent: "bands", band: "Opeth" }],
+  ["¿Qué estilo toca Gojira?", { intent: "bands", band: "Gojira" }],
+  ["When was Sepultura formed?", { intent: "bands", band: "Sepultura" }],
+  ["¿Cuándo se formó Obús?", { intent: "bands", band: "Obús" }],
+  ["Tell me about Bathory", { intent: "bands", band: "Bathory" }],
+  ["háblame de Dark Funeral", { intent: "bands", band: "Dark Funeral" }],
+  ["Where's Elesvr from?", { intent: "bands", band: "Elessvr" }],
+  ["What country is Nevermore from?", { intent: "bands", band: "Nevermore" }],
+  ["Emperor", { intent: "bands", band: "Emperor" }],
 ];

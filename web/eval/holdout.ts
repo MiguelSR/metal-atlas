@@ -6,5 +6,5 @@
 import type { Query } from "../src/oracle/query";
 
 export const HOLDOUT: [question: string, expected: Partial<Query>][] = [
-  // empty: write new questions here before tuning the prompt or the rules again
+  // empty: write new questions here before tuning the rules again
 ];
