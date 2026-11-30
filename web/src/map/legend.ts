@@ -72,6 +72,11 @@ export class Legend {
         void this.pick(null);
         return;
       }
+      const pure = target.closest<HTMLInputElement>("input[data-pure]");
+      if (pure && state.genre) {
+        void this.onGenre({ ...state.genre, pure: pure.checked });
+        return;
+      }
       const key = target.closest<HTMLElement>("button[data-k]")?.dataset.k;
       if (!key) return;
       this.focus = this.focus === key ? null : key;
@@ -95,10 +100,10 @@ export class Legend {
       const query = this.input.value.trim();
       if (button.dataset.any != null) {
         const genres = genreSuggestions(state.genres, state.yearGenreTotals, fold(query));
-        void this.pick({ text: query, exact: false, genres: new Set(genres) });
+        void this.pick({ text: query, exact: false, genres: new Set(genres), pure: false });
       } else {
         const genre = Number(button.dataset.g);
-        void this.pick({ text: state.genres[genre]!, exact: true, genres: new Set([genre]) });
+        void this.pick({ text: state.genres[genre]!, exact: true, genres: new Set([genre]), pure: false });
       }
     });
   }
@@ -179,6 +184,10 @@ export class Legend {
       ? `<div class="heat"></div><div class="heatn"><span>1</span>${max >= 10 ? `<span>${state.nf(Math.round(Math.sqrt(max)))}</span>` : ""}<span>${state.nf(max)}</span></div>
         <div class="n">${t("heatCountries", countries)}</div>`
       : `<div class="n" style="padding:4px 0">${t("legendNone")}</div>`;
-    this.body.innerHTML = `<div class="t">${t("heatT")}</div><div class="lgf"><span>${esc(label)}</span>${clear}</div>${state.genre ? scale : ""}`;
+    const genre = state.genre;
+    const pure = genre
+      ? `<label class="lgp" title="${esc(t("genrePureTip"))}"><input type="checkbox" data-pure${genre.pure ? " checked" : ""}> ${esc(genre.exact ? t("genrePureOne") : t("genrePureAny"))}</label>`
+      : "";
+    this.body.innerHTML = `<div class="t">${t("heatT")}</div><div class="lgf"><span>${esc(label)}</span>${clear}</div>${pure}${genre ? scale : ""}`;
   }
 }

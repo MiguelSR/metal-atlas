@@ -34,6 +34,15 @@ export interface GenreFilter {
   /** one genre picked from the list (false: every genre containing the words) */
   exact: boolean;
   genres: ReadonlySet<number>;
+  /** only bands with no genre outside the filter ("Gothic/Doom Metal" is left out of pure doom) */
+  pure: boolean;
+}
+
+/** Whether a band's genres pass a genre filter. */
+export function genresPass(filter: GenreFilter, genres: readonly number[]): boolean {
+  return filter.pure
+    ? genres.length > 0 && genres.every((g) => filter.genres.has(g))
+    : genres.some((g) => filter.genres.has(g));
 }
 
 export interface LoadedBands extends BandIndex {
@@ -106,7 +115,7 @@ export class AppState {
 
   /** Whether a band (position in the band index) passes the genre filter. */
   inGenre(band: number): boolean {
-    return !this.genre || !!this.bands?.g[band]!.some((g) => this.genre!.genres.has(g));
+    return !this.genre || genresPass(this.genre, this.bands?.g[band] ?? []);
   }
 
   setYears(years: YearRange): void {
@@ -162,7 +171,8 @@ export class AppState {
       this.genreTotals = totals;
     } else {
       const genres = this.genre?.genres ?? null;
-      const counted = matchStats(this.bands, this.matches, this.years, this.index.countries.length, genres);
+      const pure = this.genre?.pure ?? false;
+      const counted = matchStats(this.bands, this.matches, this.years, this.index.countries.length, genres, pure);
       this.index.countries.forEach((c, i) => this.countryStats.set(c.name, counted.countries[i]!));
       for (const [name, regions] of this.regions) {
         const perRegion = counted.regions.get(this.countries.get(name)!.file);
@@ -182,7 +192,9 @@ export class AppState {
   /** "of any “doom” genre", "genre: Doom Metal", or "" with no genre filter. */
   genreText(): string {
     if (!this.genre) return "";
-    return this.genre.exact ? this.t("genreOne", this.genre.text) : this.t("genreAny", this.genre.text);
+    const { text, exact, pure } = this.genre;
+    if (pure) return exact ? this.t("genreOnly", text) : this.t("genreAnyOnly", text);
+    return exact ? this.t("genreOne", text) : this.t("genreAny", text);
   }
 
   /** "formed 1990–1999 · name contains “x” · of any “doom” genre", or "all eras". */

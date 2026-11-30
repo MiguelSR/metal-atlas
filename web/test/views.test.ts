@@ -11,6 +11,7 @@ import { parseYear, yearRange } from "../src/map/controls";
 import { OTHER_GENRE, heatColor, heatLevel } from "../src/map/colors";
 import { genreSuggestions, legendItems } from "../src/map/legend";
 import { searchUrl } from "../src/search-links";
+import { genresPass } from "../src/state";
 import { gameBand } from "./fixtures";
 
 const t = translator("en", String);
@@ -128,5 +129,15 @@ describe("genre filter", () => {
     expect(t("genreAny", "doom")).toBe("of any “doom” genre");
     expect(es("genreAny", "doom")).toBe("de cualquier género con “doom”");
     expect(es("genreAll", "doom", 65)).toBe("Los 65 géneros con “doom”");
+  });
+});
+
+describe("pure genre filter", () => {
+  it("keeps only bands whose every genre is in the filter", () => {
+    const doom = { text: "Doom Metal", exact: true, genres: new Set([4]), pure: false };
+    expect(genresPass(doom, [15, 4])).toBe(true); // Gothic/Doom Metal
+    expect(genresPass({ ...doom, pure: true }, [15, 4])).toBe(false);
+    expect(genresPass({ ...doom, pure: true }, [4])).toBe(true);
+    expect(genresPass({ ...doom, pure: true }, [])).toBe(false);
   });
 });

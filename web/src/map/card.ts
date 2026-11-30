@@ -4,7 +4,7 @@ import { type CountryFile, getJson } from "../data";
 import { bandUrl, esc, fold, highlight } from "../format";
 import type { PreviewPlayer } from "../player";
 import { searchUrl } from "../search-links";
-import type { AppState } from "../state";
+import { type AppState, genresPass } from "../state";
 import { TOP_GENRES, inRange, searchGenres } from "../stats";
 import type { GenreColors } from "./colors";
 import { pageSlice, pagerHtml } from "./pager";
@@ -193,6 +193,7 @@ export class Card {
     const rows = file.rows.filter(
       (r) =>
         r[7].includes(genre) &&
+        (!state.genre || genresPass(state.genre, r[7])) &&
         inRange(r[3], state.years) &&
         (region == null || r[10].includes(region)) &&
         (!state.query || fold(r[1]).includes(state.query)),

@@ -93,7 +93,8 @@ export interface MatchStats {
 /**
  * Counts built from the bands themselves, needed when filtering by name or genre: the summaries can't tell names
  * apart, nor count once a band with two genres of the filter. `matches`: band positions (null: every band).
- * `genreSet`: only bands with one of these genres count, and only these genres are tallied.
+ * `genreSet`: only bands with one of these genres count (with `pure`, only bands with no other genre), and only these
+ * genres are tallied.
  */
 export function matchStats(
   bands: BandIndex,
@@ -101,6 +102,7 @@ export function matchStats(
   years: YearRange,
   countryCount: number,
   genreSet: ReadonlySet<number> | null = null,
+  pure = false,
 ): MatchStats {
   const countries = Array.from({ length: countryCount }, () => new Tally());
   const regions = new Map<number, Map<number, Tally>>();
@@ -111,7 +113,8 @@ export function matchStats(
     if (!inRange(bands.y[i]!, years)) continue;
     const active = bands.a.charCodeAt(i) === 49; // "1"
     const genres = genreSet ? bands.g[i]!.filter((g) => genreSet.has(g)) : bands.g[i]!;
-    if (!genres.length) continue;
+    // pure: every genre of the band is in the filter ("Gothic/Doom Metal" is not pure doom)
+    if (!genres.length || (pure && genres.length < bands.g[i]!.length)) continue;
     for (const g of genres) totals.set(g, (totals.get(g) ?? 0) + 1);
     for (const [country, ...regionList] of bands.l[i]!) {
       countries[country!]!.add(active, genres);

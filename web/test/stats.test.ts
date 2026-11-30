@@ -92,6 +92,9 @@ describe("stats", () => {
     expect(one.countries[0]).toEqual({ bands: 1, active: 1, genres: [[1, 1]] });
     expect(one.regions.get(1)?.get(2)?.bands).toBe(2);
     expect([...one.totals]).toEqual([[1, 2]]);
+    // pure: only bands without other genres (band 1 also plays genre 0)
+    expect(matchStats(BANDS, null, ALL_YEARS, 2, new Set([1]), true).countries[1]!.bands).toBe(1);
+    expect(matchStats(BANDS, null, ALL_YEARS, 2, new Set([0, 1]), true).countries[0]!.bands).toBe(3);
     // with a name filter too: only the matching bands
     expect(matchStats(BANDS, [0, 1], ALL_YEARS, 2, new Set([1])).countries[0]!.bands).toBe(1);
   });
