@@ -111,9 +111,28 @@ export class WorldMap {
     this.regionPaths().classed("sel", (f) => region != null && f.country === country && f.properties.r === region);
   }
 
-  /** Colors countries and regions for the current counts and legend focus. */
+  /** Colors countries and regions for the current counts and legend focus (or, with a genre filter, by bands). */
   paint(): void {
     const { state, colors } = this;
+    if (state.genre) {
+      const max = state.heatMax();
+      const fill = (stats: Stats): string => (stats.bands ? colors.heat(stats.bands, max) : colors.land);
+      this.shapes
+        .classed("has", (d) => {
+          const c = this.countryOf(d);
+          return !!c && state.stats(c).bands > 0;
+        })
+        .attr("fill", (d) => {
+          const c = this.countryOf(d);
+          return c ? fill(state.stats(c)) : colors.land;
+        })
+        .classed("dim", false);
+      this.regionPaths()
+        .classed("has", (f) => this.regionStats(f).bands > 0)
+        .attr("fill", (f) => fill(this.regionStats(f)))
+        .classed("dim", false);
+      return;
+    }
     this.shapes
       .classed("has", (d) => {
         const c = this.countryOf(d);
@@ -258,11 +277,14 @@ export class WorldMap {
     const [x, y] = pointer(e, this.stage);
     const genre = this.state.leadingGenre(stats ?? undefined);
     const t = this.state.t;
+    // with a genre filter: the scale's color, and the leading genre among the filtered ones
+    const swatch =
+      genre && this.state.genre ? this.colors.heat(stats!.bands, this.state.heatMax()) : genre && this.colors.of(genre);
     this.tip.innerHTML =
       `<b>${esc(title)}</b>` +
       (subtitle ? `<span class="m">${esc(subtitle)}</span>` : "") +
       (stats?.bands && genre
-        ? `<span class="m">${t("bands", stats.bands)}</span><span><span class="sw" style="background:${this.colors.of(genre)}"></span>${esc(genre)}</span>`
+        ? `<span class="m">${t("bands", stats.bands)}</span><span><span class="sw" style="background:${swatch}"></span>${esc(genre)}</span>`
         : `<span class="m">${stats ? t("tipNoneSel") : t("tipNone")}</span>`);
     this.tip.style.left = `${x}px`;
     this.tip.style.top = `${y}px`;

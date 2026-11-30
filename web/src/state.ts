@@ -27,6 +27,15 @@ export interface Regions {
   stats: Stats[];
 }
 
+/** The map's genre filter: one genre, or every genre whose name contains some words ("doom": 65 genres). */
+export interface GenreFilter {
+  /** the genre's name, or the words as typed */
+  text: string;
+  /** one genre picked from the list (false: every genre containing the words) */
+  exact: boolean;
+  genres: ReadonlySet<number>;
+}
+
 export interface LoadedBands extends BandIndex {
   /** folded names, for searching */
   folded: string[];
@@ -43,10 +52,14 @@ export class AppState {
   queryText = "";
   /** band positions matching the name filter */
   private matches: number[] | null = null;
+  /** genre filter (needs the band index loaded) */
+  genre: GenreFilter | null = null;
 
   private countryStats = new Map<string, Stats>();
   /** genre -> bands in the current selection */
   genreTotals = new Map<number, number>();
+  /** genre -> bands for the year filter alone (what the genre search suggests) */
+  yearGenreTotals = new Map<number, number>();
 
   bands: LoadedBands | null = null;
   readonly loadBands = lazy(async () => {
@@ -85,6 +98,17 @@ export class AppState {
     this.recompute();
   }
 
+  /** Sets or clears the genre filter (a filter needs the band index loaded: `loadBands`). */
+  setGenre(filter: GenreFilter | null): void {
+    this.genre = filter && this.bands && filter.genres.size ? filter : null;
+    this.recompute();
+  }
+
+  /** Whether a band (position in the band index) passes the genre filter. */
+  inGenre(band: number): boolean {
+    return !this.genre || !!this.bands?.g[band]!.some((g) => this.genre!.genres.has(g));
+  }
+
   setYears(years: YearRange): void {
     this.years = years;
     this.recompute();
@@ -92,6 +116,15 @@ export class AppState {
 
   stats(country: string): Stats {
     return this.countryStats.get(country) ?? EMPTY_STATS;
+  }
+
+  /** The most bands any country on the map has: the top of the color scale with a genre filter. */
+  heatMax(): number {
+    let max = 0;
+    for (const name of this.countries.keys()) {
+      if (name !== "International" && name !== "Unknown") max = Math.max(max, this.stats(name).bands);
+    }
+    return max;
   }
 
   /** Stats of a country (region null) or one of its regions. */
@@ -121,20 +154,22 @@ export class AppState {
   /** Recounts every country and loaded region for the current filters. */
   recompute(): void {
     const totals = new Map<number, number>();
-    if (!this.matches || !this.bands) {
-      for (const [name, country] of this.countries)
-        this.countryStats.set(name, unitStats(country.unit, this.years, totals));
+    for (const [name, country] of this.countries)
+      this.countryStats.set(name, unitStats(country.unit, this.years, totals));
+    this.yearGenreTotals = totals;
+    if ((!this.matches && !this.genre) || !this.bands) {
       for (const regions of this.regions.values()) regions.stats = regions.units.map((u) => unitStats(u, this.years));
+      this.genreTotals = totals;
     } else {
-      const counted = matchStats(this.bands, this.matches, this.years, this.index.countries.length);
+      const genres = this.genre?.genres ?? null;
+      const counted = matchStats(this.bands, this.matches, this.years, this.index.countries.length, genres);
       this.index.countries.forEach((c, i) => this.countryStats.set(c.name, counted.countries[i]!));
       for (const [name, regions] of this.regions) {
         const perRegion = counted.regions.get(this.countries.get(name)!.file);
         regions.stats = regions.names.map((_, r) => perRegion?.get(r) ?? EMPTY_STATS);
       }
-      for (const [g, n] of counted.totals) totals.set(g, n);
+      this.genreTotals = counted.totals;
     }
-    this.genreTotals = totals;
   }
 
   yearsText(): string {
@@ -144,9 +179,15 @@ export class AppState {
     return lo != null ? this.t("yrFrom", lo) : this.t("yrTo", hi!);
   }
 
-  /** "formed 1990–1999 · name contains “x”", or "all eras". */
+  /** "of any “doom” genre", "genre: Doom Metal", or "" with no genre filter. */
+  genreText(): string {
+    if (!this.genre) return "";
+    return this.genre.exact ? this.t("genreOne", this.genre.text) : this.t("genreAny", this.genre.text);
+  }
+
+  /** "formed 1990–1999 · name contains “x” · of any “doom” genre", or "all eras". */
   selectionText(): string {
-    const parts = [this.yearsText(), this.query ? this.t("nameContains", this.queryText) : ""];
+    const parts = [this.yearsText(), this.query ? this.t("nameContains", this.queryText) : "", this.genreText()];
     return parts.filter(Boolean).join(" · ") || this.t("allEras");
   }
 

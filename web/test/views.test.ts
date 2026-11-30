@@ -8,8 +8,8 @@ import { clueHtml } from "../src/game/clues";
 import { Clue } from "../src/game/rules";
 import { translator } from "../src/i18n";
 import { parseYear, yearRange } from "../src/map/controls";
-import { OTHER_GENRE } from "../src/map/colors";
-import { legendItems } from "../src/map/legend";
+import { OTHER_GENRE, heatColor, heatLevel } from "../src/map/colors";
+import { genreSuggestions, legendItems } from "../src/map/legend";
 import { searchUrl } from "../src/search-links";
 import { gameBand } from "./fixtures";
 
@@ -94,5 +94,39 @@ describe("lazy", () => {
     expect(await get()).toBe(42);
     expect(await get()).toBe(42);
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("genre filter", () => {
+  it("suggests genres containing the words, most bands first, leaving out those without bands", () => {
+    const names = ["Death Metal", "Doom Metal", "Funeral Doom Metal", "Doom Rock"];
+    const totals = new Map([
+      [0, 900],
+      [1, 600],
+      [2, 80],
+    ]);
+    expect(genreSuggestions(names, totals, "doom")).toEqual([1, 2]);
+    expect(genreSuggestions(names, totals, "funeral doom")).toEqual([2]);
+    expect(genreSuggestions(names, totals, "polka")).toEqual([]);
+  });
+
+  it("colors counts on a logarithmic scale", () => {
+    expect(heatLevel(0, 600)).toBe(0);
+    expect(heatLevel(1, 600)).toBe(0);
+    expect(heatLevel(600, 600)).toBe(1);
+    expect(heatLevel(Math.sqrt(600), 600)).toBeCloseTo(0.5);
+    expect(heatLevel(3, 1)).toBe(1);
+    const stops = ["#000000", "#ff0000", "#ffffff"];
+    expect(heatColor(stops, 0)).toBe("rgb(0,0,0)");
+    expect(heatColor(stops, 0.5)).toBe("rgb(255,0,0)");
+    expect(heatColor(stops, 0.75)).toBe("rgb(255,128,128)");
+    expect(heatColor(stops, 1)).toBe("rgb(255,255,255)");
+  });
+
+  it("names the filter in both languages", () => {
+    const es = translator("es", String);
+    expect(t("genreAny", "doom")).toBe("of any “doom” genre");
+    expect(es("genreAny", "doom")).toBe("de cualquier género con “doom”");
+    expect(es("genreAll", "doom", 65)).toBe("Los 65 géneros con “doom”");
   });
 });

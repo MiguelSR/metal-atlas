@@ -59,7 +59,7 @@ export class BandSearch {
       return;
     }
     const t = state.t;
-    const list = matches.filter((i) => inRange(bands.y[i]!, state.years));
+    const list = matches.filter((i) => inRange(bands.y[i]!, state.years) && state.inGenre(i));
     const items = list.slice(0, MAX_RESULTS).map((i) => {
       const countries = bands.l[i]!.map(([c]) => state.index.countries[c!]!.name);
       const genres = bands.g[i]!.slice(0, 2)
@@ -72,10 +72,10 @@ export class BandSearch {
     panel.innerHTML =
       `<div class="rh"><b>${t("matchingHead", list.length, esc(state.queryText))}</b>
         <button class="close" aria-label="${t("clearSearch")}">×</button>
-        <div class="meta">${esc(state.yearsText() || t("allEras"))} · ${t("sorted")}</div></div>` +
+        <div class="meta">${esc([state.yearsText(), state.genreText()].filter(Boolean).join(" · ") || t("allEras"))} · ${t("sorted")}</div></div>` +
       (list.length
         ? `<ol>${items.join("")}</ol>${list.length > MAX_RESULTS ? `<div class="more">${t("showingMax", MAX_RESULTS)}</div>` : ""}`
-        : `<div class="more">${t("noNames", state.yearsText())}</div>`);
+        : `<div class="more">${t("noNames", state.yearsText() || state.genreText())}</div>`);
     panel.hidden = false;
   }
 }

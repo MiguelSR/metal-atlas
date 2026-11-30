@@ -72,7 +72,8 @@ export class Card {
       country,
       countryCode: state.countries.get(country)?.cc ?? null,
       region: region == null ? null : state.regions.get(country)?.names[region],
-      genre: genre == null ? null : state.genres[genre],
+      // Metal Archives' genre field matches part of the genre, so "doom" finds every doom genre
+      genre: genre == null ? (state.genre?.text ?? null) : state.genres[genre],
       bandName: state.queryText,
       from: state.years.lo,
       to: state.years.hi,

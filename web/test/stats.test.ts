@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { ALL_YEARS, inRange, matchNames, matchStats, searchGenres, toUnit, unitStats } from "../src/stats";
+import {
+  ALL_YEARS,
+  genreMatches,
+  inRange,
+  matchNames,
+  matchStats,
+  searchGenres,
+  toUnit,
+  unitStats,
+} from "../src/stats";
 import { BANDS } from "./fixtures";
 
 const unit = toUnit({
@@ -72,5 +81,25 @@ describe("stats", () => {
       { rank: 4, genre: 2, bands: 1 },
     ]);
     expect(searchGenres(genres, names, "metal doom").map((m) => m.genre)).toEqual([1]);
+  });
+
+  it("counts every band of a genre filter once, tallying only the filtered genres", () => {
+    // band 1 has genres 0 and 1: one band for the filter {0, 1}, and only genre 1 tallied for the filter {1}
+    const both = matchStats(BANDS, null, ALL_YEARS, 2, new Set([0, 1]));
+    expect(both.countries[0]!.bands).toBe(3);
+    expect(both.countries[1]!.bands).toBe(2);
+    const one = matchStats(BANDS, null, ALL_YEARS, 2, new Set([1]));
+    expect(one.countries[0]).toEqual({ bands: 1, active: 1, genres: [[1, 1]] });
+    expect(one.regions.get(1)?.get(2)?.bands).toBe(2);
+    expect([...one.totals]).toEqual([[1, 2]]);
+    // with a name filter too: only the matching bands
+    expect(matchStats(BANDS, [0, 1], ALL_YEARS, 2, new Set([1])).countries[0]!.bands).toBe(1);
+  });
+
+  it("matches genre names by every word, without accents or case", () => {
+    expect(genreMatches("Funeral Doom Metal", "doom")).toBe(true);
+    expect(genreMatches("Funeral Doom Metal", "metal funeral")).toBe(true);
+    expect(genreMatches("Doom Metal", "funeral doom")).toBe(false);
+    expect(genreMatches("Música Folk", "musica")).toBe(true);
   });
 });

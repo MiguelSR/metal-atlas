@@ -1,6 +1,7 @@
 /** Band counts of a country or region under the current filters (formation years, band name). */
 
 import type { BandIndex, GenreCube, YearCounts } from "./data";
+import { fold } from "./format";
 
 /** A country or region's counts, as arrays (faster to filter than the JSON objects). */
 export interface Unit {
@@ -89,15 +90,28 @@ export interface MatchStats {
   totals: Map<number, number>;
 }
 
-/** Counts built from the bands themselves (needed when filtering by name: the summaries can't tell names apart). */
-export function matchStats(bands: BandIndex, matches: number[], years: YearRange, countryCount: number): MatchStats {
+/**
+ * Counts built from the bands themselves, needed when filtering by name or genre: the summaries can't tell names
+ * apart, nor count once a band with two genres of the filter. `matches`: band positions (null: every band).
+ * `genreSet`: only bands with one of these genres count, and only these genres are tallied.
+ */
+export function matchStats(
+  bands: BandIndex,
+  matches: number[] | null,
+  years: YearRange,
+  countryCount: number,
+  genreSet: ReadonlySet<number> | null = null,
+): MatchStats {
   const countries = Array.from({ length: countryCount }, () => new Tally());
   const regions = new Map<number, Map<number, Tally>>();
   const totals = new Map<number, number>();
-  for (const i of matches) {
+  const count = matches ? matches.length : bands.n.length;
+  for (let k = 0; k < count; k++) {
+    const i = matches ? matches[k]! : k;
     if (!inRange(bands.y[i]!, years)) continue;
     const active = bands.a.charCodeAt(i) === 49; // "1"
-    const genres = bands.g[i]!;
+    const genres = genreSet ? bands.g[i]!.filter((g) => genreSet.has(g)) : bands.g[i]!;
+    if (!genres.length) continue;
     for (const g of genres) totals.set(g, (totals.get(g) ?? 0) + 1);
     for (const [country, ...regionList] of bands.l[i]!) {
       countries[country!]!.add(active, genres);
@@ -129,6 +143,15 @@ export function matchNames(foldedNames: string[], query: string): number[] {
   return out;
 }
 
+/** Whether a genre name contains every word of a folded query. */
+export function genreMatches(name: string, foldedQuery: string): boolean {
+  const folded = fold(name);
+  return foldedQuery
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => folded.includes(w));
+}
+
 /** Genres whose name contains every word of the query, keeping the given order (most bands first). */
 export function searchGenres(
   genres: [number, number][],
@@ -136,13 +159,9 @@ export function searchGenres(
   foldedQuery: string,
   limit = 60,
 ): { rank: number; genre: number; bands: number }[] {
-  const words = foldedQuery.split(/\s+/).filter(Boolean);
   const out: { rank: number; genre: number; bands: number }[] = [];
   genres.forEach(([genre, bands], i) => {
-    const name = names[genre]!.normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
-    if (words.every((w) => name.includes(w))) out.push({ rank: i + 1, genre, bands });
+    if (genreMatches(names[genre]!, foldedQuery)) out.push({ rank: i + 1, genre, bands });
   });
   return out.slice(0, limit);
 }

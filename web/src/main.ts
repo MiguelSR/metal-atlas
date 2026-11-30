@@ -46,10 +46,20 @@ async function main(): Promise<void> {
     },
   });
   const card = new Card($("pop"), stage, state, colors, player, (c, r) => map.highlight(c, r));
-  const legend = new Legend($("legend"), state, colors, (focus) => {
-    map.focus = focus;
-    paint();
-  });
+  const legend = new Legend(
+    $("legend"),
+    state,
+    colors,
+    (focus) => {
+      map.focus = focus;
+      paint();
+    },
+    async (filter) => {
+      if (filter) await state.loadBands();
+      state.setGenre(filter);
+      filtersChanged();
+    },
+  );
   const openCountry = (country: string): void => card.open(country, null, map.anchorOf(country));
   const search = new BandSearch(
     $("bq") as HTMLInputElement,
@@ -64,7 +74,9 @@ async function main(): Promise<void> {
     let total = 0;
     for (const c of index.countries)
       if (c.name !== "International" && c.name !== "Unknown") total += state.stats(c.name).bands;
-    const selection = [state.yearsText(), state.query ? t("matching", state.queryText) : ""].filter(Boolean).join(", ");
+    const selection = [state.yearsText(), state.query ? t("matching", state.queryText) : "", state.genreText()]
+      .filter(Boolean)
+      .join(", ");
     $("sub").textContent =
       `${t("bands", total)}${selection ? " " + selection : ""} · ` + (map.regional ? t("subRegion") : t("subHint"));
   }
