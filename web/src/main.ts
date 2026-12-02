@@ -4,7 +4,7 @@ import type { GeometryCollection, Topology } from "topojson-specification";
 
 import { countryNamer } from "./countries";
 import { type SiteIndex, getJson } from "./data";
-import { numberFormatter } from "./format";
+import { esc, formatDay, numberFormatter } from "./format";
 import { GameView } from "./game/game-view";
 import { detectLang, savedLang, translator } from "./i18n";
 import { BandSearch } from "./map/band-search";
@@ -30,6 +30,15 @@ async function main(): Promise<void> {
     getJson<Topology<{ countries: GeometryCollection<{ name: string }> }>>("countries-50m.json"),
   ]);
   $("loading").remove();
+  if (index.updated) {
+    // after the Metal Archives link: "Data: Encyclopaedia Metallum (Metal Archives), updated 1 Dec 2026"
+    document
+      .querySelector(".credits a")
+      ?.insertAdjacentHTML(
+        "afterend",
+        `, <span class="upd">${esc(t("credUpdated", formatDay(lang, index.updated)))}</span>`,
+      );
+  }
 
   const state = new AppState(index, t, countryNamer(lang, t("intl")), nf);
   const colors = GenreColors.fromDocument();

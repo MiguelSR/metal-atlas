@@ -20,6 +20,8 @@ export interface CountrySummary {
 }
 
 export interface SiteIndex {
+  /** date of the newest change the data includes (YYYY-MM-DD), if known */
+  updated?: string | null;
   genres: string[];
   countries: CountrySummary[];
 }

@@ -1,5 +1,6 @@
 import pytest
 
+from metal_atlas import build
 from metal_atlas.build import Band, Relevance, counts
 
 
@@ -44,3 +45,11 @@ def test_slug_only_when_it_differs_from_the_name():
     assert Band(odd).slug is None
     odd["url"] = "https://www.metal-archives.com/bands/ACDC/2"
     assert Band(odd).slug == "ACDC"
+
+
+def test_updated_date_is_the_day_of_the_last_change(tmp_path, monkeypatch):
+    state = tmp_path / "update_state.json"
+    monkeypatch.setattr(build.paths, "UPDATE_STATE", state)
+    assert build.updated_date() is None
+    state.write_text('{"since": "2026-12-01 18:52"}')
+    assert build.updated_date() == "2026-12-01"

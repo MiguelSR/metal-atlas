@@ -1,6 +1,7 @@
 """Builds the map's data (map/site) from the master dataset.
 
-  index.json   genres, and per country: band counts by year and by genre × year (enough to color and filter the map)
+  index.json   date of the last data update, genres, and per country: band counts by year and by genre × year
+               (enough to color and filter the map)
   c/<n>.json   the bands of each country, sorted by relevance
   r/<n>.json   the regions of each country (geometry from `regions`) with the same counts per region
   bands.json   every band, sorted by relevance (band search and game)
@@ -119,7 +120,7 @@ class SiteBuilder:
         for folder in ("c", "r"):
             for old in (site / folder).glob("*.json"):
                 old.unlink()
-        index = {"genres": self.genres, "countries": []}
+        index = {"updated": updated_date(), "genres": self.genres, "countries": []}
         for file_no, country in enumerate(self.countries):
             bands = sorted(self.by_country[country], key=lambda b: -b.score)
             has_regions = self._write_regions(site, file_no, country, bands)
@@ -207,6 +208,12 @@ def load_bands() -> tuple[list[Band], dict[int, list[int]]]:
         for b in raw
     ]
     return bands, reviews
+
+
+def updated_date() -> str | None:
+    """Date (YYYY-MM-DD, Metal Archives time) of the newest change the data includes, from `update`'s state."""
+    state = read_json(paths.UPDATE_STATE) if paths.UPDATE_STATE.exists() else None
+    return state["since"][:10] if state else None
 
 
 def main(argv: list[str] | None = None) -> None:

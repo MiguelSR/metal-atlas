@@ -33,6 +33,19 @@ export function numberFormatter(lang: string): (n: number) => string {
   return (n) => format.format(n);
 }
 
+/** "2026-12-01" as "1 Dec 2026" / "1 dic 2026" (the day as written, whatever the reader's time zone). */
+export function formatDay(lang: string, day: string): string {
+  const date = new Date(`${day.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return day;
+  const format = new Intl.DateTimeFormat(lang === "es" ? "es-ES" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return format.format(date);
+}
+
 /** `text` with its first occurrence of `query` (both folded) wrapped in <mark>, escaped. */
 export function highlight(text: string, query: string): string {
   const folded = fold(text);

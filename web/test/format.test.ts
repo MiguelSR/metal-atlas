@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bandUrl, esc, fold, highlight, numberFormatter, slugOf } from "../src/format";
+import { bandUrl, esc, fold, formatDay, highlight, numberFormatter, slugOf } from "../src/format";
 
 describe("format", () => {
   it("escapes HTML", () => {
@@ -30,5 +30,13 @@ describe("format", () => {
     expect(highlight("Black Machete", "machete")).toBe("Black <mark>Machete</mark>");
     expect(highlight("Mayhem", "machete")).toBe("Mayhem");
     expect(highlight("A <b>", "")).toBe("A &lt;b&gt;");
+  });
+});
+
+describe("formatDay", () => {
+  it("writes the day as given, in each language", () => {
+    expect(formatDay("en", "2026-12-01")).toBe("1 Dec 2026");
+    expect(formatDay("es", "2026-12-01 18:52")).toBe("1 dic 2026");
+    expect(formatDay("en", "soon")).toBe("soon");
   });
 });

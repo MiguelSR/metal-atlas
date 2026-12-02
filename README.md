@@ -438,7 +438,7 @@ Compact (arrays instead of objects) to keep them small.
 
 | File | Contents |
 |---|---|
-| `index.json` | `genres`: list of genres (by band count). `countries[]`: `{name, file, r (has regions), cc (Metal Archives country code), y: {year: [bands, active]}, g: {genre: {year: count}}}`. Enough for the map to compute colors and filters without loading any band. |
+| `index.json` | `updated`: day of the newest change the data includes (`YYYY-MM-DD`, from `update_state.json`), shown in the credits line. `genres`: list of genres (by band count). `countries[]`: `{name, file, r (has regions), cc (Metal Archives country code), y: {year: [bands, active]}, g: {genre: {year: count}}}`. Enough for the map to compute colors and filters without loading any band. |
 | `c/<n>.json` | Bands of one country: `labels` and `rows` = `[id, name, slug\|0, year, status, label idx, genre text, [genre idx], reviews, avg rating, [regions]]`, sorted by relevance. |
 | `r/<n>.json` | Regions of one country: names, geometry (fills and borders) and the same genre × year summary per region. |
 | `bands.json` | Global index for the band search and the game: parallel columns `n` (names), `y` (years), `a` (active), `g` (genres), `l` (country + regions), `id`, `s` (non-standard slugs). Sorted by relevance. |
