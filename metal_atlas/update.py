@@ -227,8 +227,10 @@ def main(argv: list[str] | None = None) -> None:
     discographies.copy_to_game_cache(todo)
     print(f"discographies: {done} downloaded", flush=True)
 
-    rebuild()
-    if new or modified:
-        newest = max([*new.values(), *modified.values()])
+    # the state first: the rebuild reads it for the site's "updated" date
+    newest = max([*new.values(), *modified.values()], default=None)
+    if newest:
         write_json(paths.UPDATE_STATE, {"since": f"{newest:%Y-%m-%d %H:%M}"}, ensure_ascii=True)
+    rebuild()
+    if newest:
         print(f"done. Next run picks up changes after {newest:%Y-%m-%d %H:%M}.", flush=True)
