@@ -46,6 +46,14 @@ export function formatDay(lang: string, day: string): string {
   return format.format(date);
 }
 
+/** A duration as "3:41.2" (minutes, seconds, tenths; `decimal` is the language's decimal mark). */
+export function formatDuration(ms: number, decimal = "."): string {
+  const tenths = Math.max(0, Math.round(ms / 100));
+  const minutes = Math.floor(tenths / 600);
+  const seconds = Math.floor((tenths % 600) / 10);
+  return `${minutes}:${String(seconds).padStart(2, "0")}${decimal}${tenths % 10}`;
+}
+
 /** `text` with its first occurrence of `query` (both folded) wrapped in <mark>, escaped. */
 export function highlight(text: string, query: string): string {
   const folded = fold(text);

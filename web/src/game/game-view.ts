@@ -1,7 +1,7 @@
 /** Game mode: setup -> rounds (clip, clues, guesses) -> final score. */
 
 import { type GameData, type GameRow, getJson, lazy } from "../data";
-import { bandUrl, esc, fold } from "../format";
+import { bandUrl, esc, fold, formatDuration } from "../format";
 import type { Translate } from "../i18n";
 import { ICONS } from "../icons";
 import { type Track, expandTrack, searchTracks } from "../itunes";
@@ -68,6 +68,9 @@ export class GameView {
   private level = 0;
   private roundNo = 0;
   private score = 0;
+  /** time spent in rounds (from the clip starting to the answer), the wall of fame's tie-break */
+  private elapsed = 0;
+  private roundStarted = 0;
   private history: [string, number][] = [];
   private round: Round | null = null;
   private next: Promise<Draw> | null = null;
@@ -166,6 +169,7 @@ export class GameView {
   private start(): void {
     this.roundNo = 0;
     this.score = 0;
+    this.elapsed = 0;
     this.history = [];
     this.round = null;
     this.next = null;
@@ -210,6 +214,7 @@ export class GameView {
       fresh: false,
     };
     this.phase = "round";
+    this.roundStarted = performance.now();
     if (this.roundNo < ROUNDS) this.next = this.draw(level); // prefetch while this one plays
     this.play(track);
     this.render();
@@ -262,6 +267,7 @@ export class GameView {
     round.done = true;
     round.points = points;
     this.score += points;
+    this.elapsed += performance.now() - this.roundStarted;
     this.history.push([round.band[1], points]);
     this.render();
   }
@@ -410,7 +416,7 @@ export class GameView {
     const level = this.levels()[this.level]![0];
     return [
       t("shareHead"),
-      t("shareLevel", level, this.score, ROUNDS * MAX_POINTS),
+      t("shareLevel", level, this.score, ROUNDS * MAX_POINTS, this.time(this.elapsed)),
       "",
       shareGrid(this.history.map(([, points]) => points)),
       "",
@@ -425,6 +431,10 @@ export class GameView {
       () => copyBySelection(text),
     );
     button.textContent = this.t(copied ? "shareCopied" : "shareNoCopy");
+  }
+
+  private time(ms: number): string {
+    return formatDuration(ms, this.t("decimalMark"));
   }
 
   // ---------- wall of fame ----------
@@ -448,7 +458,7 @@ export class GameView {
 
   private fameRow(entry: FameEntry): string {
     const mine = entry.name === this.fameSaved || (!!this.fame?.alias && entry.name === this.fame.alias);
-    return `<li class="${mine ? "me" : ""}"><span>${entry.rank}. ${esc(entry.name)}</span><span>${this.state.nf(entry.score)}</span></li>`;
+    return `<li class="${mine ? "me" : ""}"><span>${entry.rank}. ${esc(entry.name)}</span><span>${entry.points} · ${this.time(entry.ms)}</span></li>`;
   }
 
   private async saveFame(): Promise<void> {
@@ -464,7 +474,7 @@ export class GameView {
     if (button) button.disabled = true;
     this.setFameNote(this.t("fameSaving"));
     try {
-      this.fameSaved = await fame.submit(this.level, this.score, alias);
+      this.fameSaved = await fame.submit(this.level, this.score, this.elapsed, alias);
       this.fameNote = this.t("fameSaved", this.fameSaved);
       this.render();
       void this.loadFame();
@@ -617,7 +627,7 @@ export class GameView {
       .join("");
     return (
       this.header(t("final")) +
-      `<div class="gfinal">${this.score}<small> / ${ROUNDS * MAX_POINTS}</small></div><p class="gtx">${verdict}</p>
+      `<div class="gfinal">${this.score}<small> / ${ROUNDS * MAX_POINTS}</small></div><p class="gtime">${t("gameTime", this.time(this.elapsed))}</p><p class="gtx">${verdict}</p>
       <div class="gshare"><pre class="grid" aria-hidden="true">${shareGrid(this.history.map(([, p]) => p))}</pre>
         <a class="gbtn wa" href="https://wa.me/?text=${encodeURIComponent(this.shareText())}" target="_blank" rel="noopener">${t("shareWa")}</a>
         <button class="gbtn ghost" data-a="copy">${t("shareCopy")}</button></div>

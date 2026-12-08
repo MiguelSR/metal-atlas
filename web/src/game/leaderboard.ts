@@ -15,7 +15,26 @@ const ALIAS_KEY = "metal-atlas-alias";
 export interface FameEntry {
   rank: number;
   name: string;
-  score: number;
+  points: number;
+  /** time playing the rounds */
+  ms: number;
+}
+
+/** Time slots in a stored score: tenths of a second, up to about 2.7 hours. */
+const TIME_SLOTS = 100_000;
+
+/**
+ * The number stored on the board: points first, then the faster game (boards sort by one number, and with 60
+ * points at most an all-time board would be full of ties). 52 points in 3:41.2 -> 52·100000 + (99999 − 2212).
+ */
+export function fameScore(points: number, ms: number): number {
+  const tenths = Math.min(TIME_SLOTS - 1, Math.max(0, Math.round(ms / 100)));
+  return points * TIME_SLOTS + (TIME_SLOTS - 1 - tenths);
+}
+
+export function fameParts(score: number): { points: number; ms: number } {
+  const points = Math.floor(score / TIME_SLOTS);
+  return { points, ms: (TIME_SLOTS - 1 - (score % TIME_SLOTS)) * 100 };
 }
 
 /** The game id is part of the key: "cb_<gameId>_<random>". */
@@ -37,7 +56,7 @@ export function parseEntries(body: unknown): FameEntry[] {
   const entries = (body as { data?: { entries?: unknown[] } } | null)?.data?.entries ?? [];
   return entries.map((raw) => {
     const e = raw as { rank?: number; nickname?: string; displayName?: string; score?: number };
-    return { rank: e.rank ?? 0, name: e.displayName ?? e.nickname ?? "?", score: e.score ?? 0 };
+    return { rank: e.rank ?? 0, name: e.displayName ?? e.nickname ?? "?", ...fameParts(e.score ?? 0) };
   });
 }
 
@@ -125,7 +144,7 @@ export class Leaderboard {
   }
 
   /** Saves a game's score under an alias; returns the name it was saved under (a taken alias gets a suffix). */
-  async submit(level: number, score: number, alias: string): Promise<string> {
+  async submit(level: number, points: number, ms: number, alias: string): Promise<string> {
     const renaming = alias !== this.alias;
     const token = await (this.session ?? Promise.resolve(null));
     this.session = null; // a token is accepted once per board
@@ -134,7 +153,7 @@ export class Leaderboard {
       body: {
         playerId: this.playerId,
         gameId: this.gameId,
-        score,
+        score: fameScore(points, ms),
         streak: 0,
         scoreboardId: boardId(level),
         // the first score creates the player; a new alias is set here, and confirmed below

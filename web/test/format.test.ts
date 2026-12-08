@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bandUrl, esc, fold, formatDay, highlight, numberFormatter, slugOf } from "../src/format";
+import { bandUrl, esc, fold, formatDay, formatDuration, highlight, numberFormatter, slugOf } from "../src/format";
 
 describe("format", () => {
   it("escapes HTML", () => {
@@ -38,5 +38,13 @@ describe("formatDay", () => {
     expect(formatDay("en", "2026-12-01")).toBe("1 Dec 2026");
     expect(formatDay("es", "2026-12-01 18:52")).toBe("1 dic 2026");
     expect(formatDay("en", "soon")).toBe("soon");
+  });
+});
+
+describe("formatDuration", () => {
+  it("writes minutes, seconds and tenths", () => {
+    expect(formatDuration(221_240)).toBe("3:41.2");
+    expect(formatDuration(5_000, ",")).toBe("0:05,0");
+    expect(formatDuration(3_600_000)).toBe("60:00.0");
   });
 });

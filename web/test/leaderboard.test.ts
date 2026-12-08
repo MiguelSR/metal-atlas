@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { Leaderboard, boardId, gameIdOf, parseEntries, parseToken, validAlias } from "../src/game/leaderboard";
+import {
+  Leaderboard,
+  boardId,
+  fameParts,
+  fameScore,
+  gameIdOf,
+  parseEntries,
+  parseToken,
+  validAlias,
+} from "../src/game/leaderboard";
 
 describe("wall of fame", () => {
   it("reads the game id from the key", () => {
@@ -18,20 +27,28 @@ describe("wall of fame", () => {
     expect(validAlias("a".repeat(17))).toBe(false);
   });
 
+  it("stores points first, then the faster game", () => {
+    expect(fameScore(52, 221_200)).toBe(52 * 100_000 + 99_999 - 2212);
+    expect(fameScore(52, 100_000)).toBeGreaterThan(fameScore(52, 200_000));
+    expect(fameScore(53, 9_000_000)).toBeGreaterThan(fameScore(52, 0));
+    expect(fameParts(fameScore(60, 125_400))).toEqual({ points: 60, ms: 125_400 });
+    expect(fameParts(fameScore(7, 1e12))).toEqual({ points: 7, ms: 9_999_900 }); // capped at ~2.7 h
+  });
+
   it("parses boards and tokens", () => {
     expect(boardId(0)).toBe("level-1");
     const body = {
       ok: true,
       data: {
         entries: [
-          { rank: 1, nickname: "x_1", score: 52 },
-          { rank: 2, displayName: "Ana", nickname: "a", score: 40 },
+          { rank: 1, nickname: "x_1", score: fameScore(52, 221_200) },
+          { rank: 2, displayName: "Ana", nickname: "a", score: fameScore(40, 0) },
         ],
       },
     };
     expect(parseEntries(body)).toEqual([
-      { rank: 1, name: "x_1", score: 52 },
-      { rank: 2, name: "Ana", score: 40 },
+      { rank: 1, name: "x_1", points: 52, ms: 221_200 },
+      { rank: 2, name: "Ana", points: 40, ms: 0 },
     ]);
     expect(parseEntries(null)).toEqual([]);
     expect(parseToken({ ok: true, data: { ok: "tok", message: "Play session started" } })).toBe("tok");
@@ -57,7 +74,7 @@ describe("wall of fame", () => {
     }) as typeof fetch;
     const fame = Leaderboard.create("cb_metal-atlas_k", fakeFetch)!;
     fame.startGame();
-    expect(await fame.submit(2, 41, "doom")).toBe("doom_1");
+    expect(await fame.submit(2, 41, 300_000, "doom")).toBe("doom_1");
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       "POST https://api.cheddaboards.com/play-sessions/start",
       "POST https://api.cheddaboards.com/scores",
@@ -65,7 +82,7 @@ describe("wall of fame", () => {
     ]);
     expect(calls[1]!.body).toMatchObject({
       gameId: "metal-atlas",
-      score: 41,
+      score: fameScore(41, 300_000),
       streak: 0,
       scoreboardId: "level-3",
       nickname: "doom",
