@@ -17,6 +17,13 @@ export const ALL_CLUES: readonly Clue[] = [Clue.Origin, Clue.Formed, Clue.Lineup
 export const CLUE_COUNT = ALL_CLUES.length;
 /** a correct guess with no clues; each revealed clue costs one point */
 export const MAX_POINTS = CLUE_COUNT + 1;
+/** songs a player can skip to in a round (so up to three are heard), one point each */
+export const SONG_CHANGES = 2;
+
+/** Points a correct guess earns now: each revealed clue and each song change costs one, never below 0. */
+export function roundWorth(shown: number, changes: number): number {
+  return Math.max(0, MAX_POINTS - shown - changes);
+}
 
 /** A comparable form of a band name: folded, without a leading "the", punctuation, symbols or spaces. */
 export function normalizeName(name: string): string {
@@ -89,17 +96,34 @@ const albumKey = (title: string | undefined): string =>
     .replace(/\(.*?\)|\[.*?\]/g, "")
     .replace(/[\p{P}\p{S}\s]+/gu, "");
 
-/** The album clue: from the band's discography, preferably not the album the clip comes from. */
+/** The album clue: from the band's discography, preferably not an album the clips heard come from. */
 export function albumClue(
   discography: string[],
   clipAlbums: string[],
-  playingAlbum: string,
+  heardAlbums: readonly string[],
   random: () => number = Math.random,
 ): string {
   const albums = discography.length ? discography : [...new Set(clipAlbums.filter((a) => a && !COMPILATION.test(a)))];
-  const others = albums.filter((a) => albumKey(a) !== albumKey(playingAlbum));
+  const heard = new Set(heardAlbums.map(albumKey));
+  const others = albums.filter((a) => !heard.has(albumKey(a)));
   const pool = others.length ? others : albums;
   return pool[Math.floor(random() * pool.length)] ?? "—";
+}
+
+/**
+ * Another clip for the round: a song not heard yet (versions of the same title count as heard), preferably among
+ * the band's first `choices` songs; undefined when there is none.
+ */
+export function nextClip<T extends { title: string; url: string }>(
+  tracks: readonly T[],
+  heard: readonly T[],
+  choices: number,
+  random: () => number = Math.random,
+): T | undefined {
+  const titles = new Set(heard.map((t) => albumKey(t.title)));
+  const fresh = tracks.filter((t) => !titles.has(albumKey(t.title)) && !heard.some((h) => h.url === t.url));
+  const pool = fresh.slice(0, Math.max(1, choices));
+  return pool[Math.floor(random() * pool.length)];
 }
 
 /** Index of the verdict for a final score (0 = best). */

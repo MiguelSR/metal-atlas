@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import {
   Clue,
   MAX_POINTS,
+  SONG_CHANGES,
   albumClue,
   clueOrder,
   editDistance,
   isCorrectGuess,
   maskName,
+  nextClip,
   normalizeName,
+  roundWorth,
   shuffled,
   suggestNames,
   verdictIndex,
@@ -59,10 +62,27 @@ describe("game rules", () => {
   });
 
   it("picks an album other than the one playing", () => {
-    expect(albumClue(["A", "B (Remastered)"], [], "A", fixed(0))).toBe("B (Remastered)");
-    expect(albumClue(["A"], [], "A", fixed(0))).toBe("A");
-    expect(albumClue([], ["Greatest Hits", "Real Album"], "x", fixed(0))).toBe("Real Album");
-    expect(albumClue([], [], "x")).toBe("—");
+    expect(albumClue(["A", "B (Remastered)"], [], ["A"], fixed(0))).toBe("B (Remastered)");
+    expect(albumClue(["A"], [], ["A"], fixed(0))).toBe("A");
+    expect(albumClue([], ["Greatest Hits", "Real Album"], ["x"], fixed(0))).toBe("Real Album");
+    expect(albumClue([], [], ["x"])).toBe("—");
+    expect(albumClue(["A", "B", "C"], [], ["A", "B"], fixed(0))).toBe("C");
+  });
+
+  it("changes songs for a point each, never below zero", () => {
+    expect(SONG_CHANGES).toBe(2);
+    expect(roundWorth(0, 0)).toBe(MAX_POINTS);
+    expect(roundWorth(2, 1)).toBe(MAX_POINTS - 3);
+    expect(roundWorth(5, 2)).toBe(0);
+  });
+
+  it("picks another clip not heard yet, skipping other versions of the same song", () => {
+    const track = (title: string, url = title) => ({ title, url });
+    const tracks = [track("One"), track("One (Live)", "one-live"), track("Two"), track("Three")];
+    expect(nextClip(tracks, [tracks[0]!], 10, fixed(0))).toEqual(track("Two"));
+    expect(nextClip(tracks, [tracks[0]!, tracks[2]!], 10, fixed(0))).toEqual(track("Three"));
+    expect(nextClip(tracks, [tracks[0]!, tracks[2]!, tracks[3]!], 10)).toBeUndefined();
+    expect(nextClip(tracks, [tracks[0]!], 1, fixed(0.99))).toEqual(track("Two"));
   });
 
   it("gives a verdict from the final score", () => {

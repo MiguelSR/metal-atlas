@@ -7,7 +7,19 @@ import { ICONS } from "../icons";
 import { type Track, expandTrack, searchTracks } from "../itunes";
 import type { AppState } from "../state";
 import { type ClueContext, clueHtml } from "./clues";
-import { Clue, MAX_POINTS, ROUNDS, albumClue, clueOrder, isCorrectGuess, suggestNames, verdictIndex } from "./rules";
+import {
+  Clue,
+  MAX_POINTS,
+  ROUNDS,
+  SONG_CHANGES,
+  albumClue,
+  clueOrder,
+  isCorrectGuess,
+  nextClip,
+  roundWorth,
+  suggestNames,
+  verdictIndex,
+} from "./rules";
 import { playTestChord } from "./sound";
 
 type Phase = "setup" | "loading" | "error" | "round" | "end";
@@ -16,6 +28,9 @@ const DRAW_ATTEMPTS = 20;
 
 interface Round {
   band: GameRow;
+  /** the band's songs, and those heard this round (the last one is playing) */
+  tracks: Track[];
+  heard: Track[];
   track: Track;
   album: string;
   order: Clue[];
@@ -145,15 +160,17 @@ export class GameView {
       return;
     }
     const { band, tracks } = drawn;
-    const track = tracks[Math.floor(Math.random() * Math.min(tracks.length, CLIP_CHOICES))]!;
+    const track = nextClip(tracks, [], CLIP_CHOICES)!;
     this.roundNo++;
     this.round = {
       band,
+      tracks,
+      heard: [track],
       track,
       album: albumClue(
         band[10],
         tracks.map((t) => t.album),
-        track.album,
+        [track.album],
       ),
       order: clueOrder(band),
       shown: 0,
@@ -165,13 +182,42 @@ export class GameView {
     };
     this.phase = "round";
     if (this.roundNo < ROUNDS) this.next = this.draw(level); // prefetch while this one plays
+    this.play(track);
+    this.render();
+  }
+
+  private play(track: Track): void {
     this.audio.src = track.url;
     this.blocked = false;
     this.audio.play().catch(() => {
       this.blocked = true;
       this.render();
     });
+  }
+
+  /** Another song by the same band, for a point (at most SONG_CHANGES per round). */
+  private changeSong(): void {
+    const round = this.round;
+    if (!round || round.done || round.heard.length > SONG_CHANGES) return;
+    const track = nextClip(round.tracks, round.heard, CLIP_CHOICES);
+    if (!track) return;
+    round.heard.push(track);
+    round.track = track;
+    round.message = "";
+    // the album clue, if still hidden, avoids the albums heard
+    if (!round.order.slice(0, round.shown).includes(Clue.Album)) {
+      round.album = albumClue(
+        round.band[10],
+        round.tracks.map((t) => t.album),
+        round.heard.map((t) => t.album),
+      );
+    }
+    this.play(track);
     this.render();
+  }
+
+  private worth(round: Round): number {
+    return roundWorth(round.shown, round.heard.length - 1);
   }
 
   private reveal(): void {
@@ -195,7 +241,7 @@ export class GameView {
     const round = this.round;
     if (!round || round.done || !text.trim()) return;
     if (isCorrectGuess(text, round.band[1])) {
-      this.finish(MAX_POINTS - round.shown);
+      this.finish(this.worth(round));
       return;
     }
     round.wrong.push(text.trim());
@@ -253,6 +299,9 @@ export class GameView {
         if (this.round) this.round.message = "";
         this.reveal();
         this.render();
+        break;
+      case "song":
+        this.changeSong();
         break;
       case "giveup":
         this.finish(0);
@@ -396,11 +445,14 @@ export class GameView {
            <div class="spot-v v${current}">${clueHtml(current, ctx)}</div>`;
     const pips = round.order.map((_, i) => `<i class="${i < round.shown ? "on" : ""}"></i>`).join("");
     const exhausted = round.shown >= total;
+    const changes = round.heard.length - 1;
+    const songsLeft = nextClip(round.tracks, round.heard, CLIP_CHOICES) ? SONG_CHANGES - changes : 0;
     return `<section class="spot ${round.fresh ? "enter" : ""}" aria-live="polite">${spotlight}
         <div class="spot-f"><span class="pips" aria-hidden="true">${pips}</span>
-          <button class="gbtn reveal" data-a="reveal" ${exhausted ? "disabled" : ""}>${exhausted ? t("noMore") : t("reveal")}</button></div>
+          <span class="spot-b"><button class="gbtn reveal" data-a="song" ${songsLeft > 0 ? "" : "disabled"} title="${t("songTip", SONG_CHANGES)}">${songsLeft > 0 ? t("changeSong", songsLeft) : t("noSongs")}</button>
+          <button class="gbtn reveal" data-a="reveal" ${exhausted ? "disabled" : ""}>${exhausted ? t("noMore") : t("reveal")}</button></span></div>
       </section>
-      <div class="worth">${t("worth", MAX_POINTS - round.shown)}</div>
+      <div class="worth">${t("worth", this.worth(round))}${changes ? ` <span class="songn">${t("songOf", changes + 1, SONG_CHANGES + 1)}</span>` : ""}</div>
       ${round.wrong.length ? `<div class="wrong">${round.wrong.map((w) => `<s>${esc(w)}</s>`).join("")}</div>` : ""}
       <form class="gform" autocomplete="off"><input id="gq" placeholder="${t("guessPh")}" aria-label="${t("guessAl")}"><button class="gbtn primary">${t("guess")}</button></form>
       <ul class="sug" id="gsug"></ul>
@@ -421,7 +473,7 @@ export class GameView {
         <div class="ameta">${image(round.track.art, "gcover", t("coverOf", round.track.album))}
           <div class="atx"><a href="${bandUrl(id, name, slug)}" target="_blank" rel="noopener">${esc(name)}</a>
             <div class="pts ${round.points ? "ok" : "ko"}">${t("pts", round.points)}</div>
-            <div class="song">“${esc(round.track.title)}” · ${esc(round.track.album)}</div></div></div></div>
+            ${round.heard.map((s) => `<div class="song">“${esc(s.title)}” · ${esc(s.album)}</div>`).join("")}</div></div></div>
       ${past}
       <div class="grow"><button class="gbtn ghost" data-a="menu">${t("quit")}</button><button class="gbtn primary" data-a="${last ? "end" : "next"}">${last ? t("finalBtn") : t("next")}</button></div>`;
   }
