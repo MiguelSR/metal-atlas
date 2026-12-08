@@ -53,3 +53,4 @@ jobs:
       pages: write
       id-token: write
     uses: ./.github/workflows/pages.yml
+    secrets: inherit # CHEDDABOARDS_KEY for the front-end build

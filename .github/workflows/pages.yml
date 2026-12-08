@@ -42,6 +42,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Build the front end (TypeScript -> map/site/app.js)
         run: npm ci --prefix web && npm run build --prefix web
+        env:
+          # the wall of fame's key: public once in app.js (CheddaBoards checks the scores), kept out of the repo
+          CHEDDABOARDS_KEY: ${{ secrets.CHEDDABOARDS_KEY }}
       - name: Build the site
         run: python -m metal_atlas bundle
       - uses: actions/configure-pages@v5

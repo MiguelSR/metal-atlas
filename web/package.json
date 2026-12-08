@@ -7,8 +7,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "build": "esbuild src/main.ts --bundle --format=esm --target=es2024 --minify --sourcemap --outfile=../map/site/app.js",
-    "watch": "npm run build -- --watch",
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

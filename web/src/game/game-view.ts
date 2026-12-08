@@ -7,6 +7,7 @@ import { ICONS } from "../icons";
 import { type Track, expandTrack, searchTracks } from "../itunes";
 import type { AppState } from "../state";
 import { type ClueContext, clueHtml } from "./clues";
+import { type FameEntry, Leaderboard, validAlias } from "./leaderboard";
 import {
   Clue,
   MAX_POINTS,
@@ -73,6 +74,12 @@ export class GameView {
   private blocked = false;
   private readonly used = new Set<number>();
   private data: GameData | null = null;
+  /** the wall of fame (null: this build has no leaderboard key) */
+  private readonly fame = Leaderboard.create();
+  private fameOpen = false;
+  /** this game's score was saved under this name */
+  private fameSaved: string | null = null;
+  private fameNote = "";
   private readonly load = lazy(async () => (this.data = await getJson<GameData>("game.json")));
 
   constructor(
@@ -85,6 +92,10 @@ export class GameView {
     element.addEventListener("click", (e) => this.onClick(e));
     element.addEventListener("submit", (e) => {
       e.preventDefault();
+      if ((e.target as Element).closest(".fform")) {
+        void this.saveFame();
+        return;
+      }
       const input = element.querySelector<HTMLInputElement>("#gq");
       if (input) this.guess(input.value);
     });
@@ -158,6 +169,9 @@ export class GameView {
     this.history = [];
     this.round = null;
     this.next = null;
+    this.fameSaved = null;
+    this.fameNote = "";
+    this.fame?.startGame();
     void this.nextRound();
   }
 
@@ -278,6 +292,7 @@ export class GameView {
       this.level = Number(level.dataset.l);
       this.next = null;
       this.render();
+      if (this.fameOpen) void this.loadFame();
       return;
     }
     const suggestion = target.closest<HTMLElement>("[data-sug]");
@@ -306,6 +321,12 @@ export class GameView {
       case "end":
         this.phase = "end";
         this.render();
+        void this.loadFame();
+        break;
+      case "fame":
+        this.fameOpen = !this.fameOpen;
+        this.render();
+        if (this.fameOpen) void this.loadFame();
         break;
       case "pp":
         this.togglePlayback();
@@ -406,6 +427,72 @@ export class GameView {
     button.textContent = this.t(copied ? "shareCopied" : "shareNoCopy");
   }
 
+  // ---------- wall of fame ----------
+
+  /** Fills the wall of fame's list for the current level (only the list: inputs keep what was typed). */
+  private async loadFame(): Promise<void> {
+    if (!this.fame) return;
+    const level = this.level;
+    let html: string;
+    try {
+      const entries = await this.fame.top(level);
+      html = entries.length
+        ? entries.map((e) => this.fameRow(e)).join("")
+        : `<li class="n">${this.t("fameEmpty")}</li>`;
+    } catch {
+      html = `<li class="n">${this.t("fameError")}</li>`;
+    }
+    const list = this.element.querySelector<HTMLElement>(".fame-l");
+    if (list && level === this.level) list.innerHTML = html;
+  }
+
+  private fameRow(entry: FameEntry): string {
+    const mine = entry.name === this.fameSaved || (!!this.fame?.alias && entry.name === this.fame.alias);
+    return `<li class="${mine ? "me" : ""}"><span>${entry.rank}. ${esc(entry.name)}</span><span>${this.state.nf(entry.score)}</span></li>`;
+  }
+
+  private async saveFame(): Promise<void> {
+    const fame = this.fame;
+    const input = this.element.querySelector<HTMLInputElement>("#falias");
+    if (!fame || !input || this.fameSaved) return;
+    const alias = input.value.trim();
+    if (!validAlias(alias)) {
+      this.setFameNote(this.t("fameBadAlias"));
+      return;
+    }
+    const button = this.element.querySelector<HTMLButtonElement>(".fform button");
+    if (button) button.disabled = true;
+    this.setFameNote(this.t("fameSaving"));
+    try {
+      this.fameSaved = await fame.submit(this.level, this.score, alias);
+      this.fameNote = this.t("fameSaved", this.fameSaved);
+      this.render();
+      void this.loadFame();
+    } catch {
+      if (button) button.disabled = false;
+      this.setFameNote(this.t("fameSaveError"));
+    }
+  }
+
+  private setFameNote(text: string): void {
+    this.fameNote = text;
+    const note = this.element.querySelector<HTMLElement>(".fame-m");
+    if (note) note.textContent = text;
+  }
+
+  /** The level's wall of fame; with `form`, the alias form to save this game's score. */
+  private fameHtml(form: boolean): string {
+    if (!this.fame) return "";
+    const t = this.t;
+    const save =
+      form && !this.fameSaved
+        ? `<form class="fform" autocomplete="off"><input id="falias" maxlength="16" value="${esc(this.fame.alias)}" placeholder="${t("famePh")}" aria-label="${t("famePh")}"><button class="gbtn primary">${t("fameSave")}</button></form>
+           <small class="fame-hint">${t("fameHint")}</small>`
+        : "";
+    return `<section class="fame"><div class="fame-h">🏆 ${t("fameT")} · ${esc(this.levels()[this.level]![0])}</div>${save}
+        <p class="fame-m" aria-live="polite">${esc(this.fameNote)}</p><ol class="fame-l"><li class="n">${t("fameLoading")}</li></ol></section>`;
+  }
+
   // ---------- rendering ----------
 
   render(): void {
@@ -447,6 +534,8 @@ export class GameView {
         <button class="gbtn" data-a="test">${t("soundTest")}</button></div>
       <p class="gtx">${t("gRules", ROUNDS, MAX_POINTS)}</p>
       <div class="lvls" role="radiogroup" aria-label="${t("difficulty")}">${levels}</div>
+      ${this.fame ? `<button class="gbtn ghost fame-b" data-a="fame" aria-expanded="${this.fameOpen}">🏆 ${t("fameT")}</button>` : ""}
+      ${this.fameOpen ? this.fameHtml(false) : ""}
       <div class="grow"><button class="gbtn ghost" data-a="map">${t("backMap")}</button><button class="gbtn primary" data-a="start">${t("start")}</button></div>`;
   }
 
@@ -532,6 +621,7 @@ export class GameView {
       <div class="gshare"><pre class="grid" aria-hidden="true">${shareGrid(this.history.map(([, p]) => p))}</pre>
         <a class="gbtn wa" href="https://wa.me/?text=${encodeURIComponent(this.shareText())}" target="_blank" rel="noopener">${t("shareWa")}</a>
         <button class="gbtn ghost" data-a="copy">${t("shareCopy")}</button></div>
+      ${this.fameHtml(this.score > 0)}
       <ol class="hist">${rows}</ol>
       <div class="grow"><button class="gbtn" data-a="menu">${t("changeLevel")}</button><button class="gbtn primary" data-a="start">${t("again")}</button></div>`
     );
