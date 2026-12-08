@@ -7,7 +7,7 @@ import { ICONS } from "../icons";
 import { type Track, expandTrack, searchTracks } from "../itunes";
 import type { AppState } from "../state";
 import { type ClueContext, clueHtml } from "./clues";
-import { type FameEntry, Leaderboard, validAlias } from "./leaderboard";
+import { type FameEntry, Leaderboard, validAlias, withEntry } from "./leaderboard";
 import {
   Clue,
   MAX_POINTS,
@@ -83,6 +83,8 @@ export class GameView {
   /** this game's score was saved under this name */
   private fameSaved: string | null = null;
   private fameNote = "";
+  /** the last score saved from this browser, shown even while the board's cached list lacks it */
+  private fameMine: { level: number; entry: FameEntry } | null = null;
   private readonly load = lazy(async () => (this.data = await getJson<GameData>("game.json")));
 
   constructor(
@@ -445,7 +447,8 @@ export class GameView {
     const level = this.level;
     let html: string;
     try {
-      const entries = await this.fame.top(level);
+      let entries = await this.fame.top(level);
+      if (this.fameMine?.level === level) entries = withEntry(entries, this.fameMine.entry);
       html = entries.length
         ? entries.map((e) => this.fameRow(e)).join("")
         : `<li class="n">${this.t("fameEmpty")}</li>`;
@@ -458,7 +461,7 @@ export class GameView {
 
   private fameRow(entry: FameEntry): string {
     const mine = entry.name === this.fameSaved || (!!this.fame?.alias && entry.name === this.fame.alias);
-    return `<li class="${mine ? "me" : ""}"><span>${entry.rank}. ${esc(entry.name)}</span><span>${entry.points} · ${this.time(entry.ms)}</span></li>`;
+    return `<li class="${mine ? "me" : ""}"><span>${entry.rank}. ${esc(entry.name)}</span><span>${this.t("famePts", entry.points)} · ${this.time(entry.ms)}</span></li>`;
   }
 
   private async saveFame(): Promise<void> {
@@ -476,6 +479,10 @@ export class GameView {
     try {
       this.fameSaved = await fame.submit(this.level, this.score, this.elapsed, alias);
       this.fameNote = this.t("fameSaved", this.fameSaved);
+      this.fameMine = {
+        level: this.level,
+        entry: { rank: 0, name: this.fameSaved, points: this.score, ms: this.elapsed },
+      };
       this.render();
       void this.loadFame();
     } catch {
@@ -490,17 +497,17 @@ export class GameView {
     if (note) note.textContent = text;
   }
 
-  /** The level's wall of fame; with `form`, the alias form to save this game's score. */
-  private fameHtml(form: boolean): string {
+  /** The level's wall of fame; at the end of a game (`end`), the form to save its score and how that went. */
+  private fameHtml(end: boolean): string {
     if (!this.fame) return "";
     const t = this.t;
     const save =
-      form && !this.fameSaved
+      end && this.score > 0 && !this.fameSaved
         ? `<form class="fform" autocomplete="off"><input id="falias" maxlength="16" value="${esc(this.fame.alias)}" placeholder="${t("famePh")}" aria-label="${t("famePh")}"><button class="gbtn primary">${t("fameSave")}</button></form>
            <small class="fame-hint">${t("fameHint")}</small>`
         : "";
     return `<section class="fame"><div class="fame-h">🏆 ${t("fameT")} · ${esc(this.levels()[this.level]![0])}</div>${save}
-        <p class="fame-m" aria-live="polite">${esc(this.fameNote)}</p><ol class="fame-l"><li class="n">${t("fameLoading")}</li></ol></section>`;
+        <p class="fame-m" aria-live="polite">${end ? esc(this.fameNote) : ""}</p><ol class="fame-l"><li class="n">${t("fameLoading")}</li></ol></section>`;
   }
 
   // ---------- rendering ----------
@@ -631,7 +638,7 @@ export class GameView {
       <div class="gshare"><pre class="grid" aria-hidden="true">${shareGrid(this.history.map(([, p]) => p))}</pre>
         <a class="gbtn wa" href="https://wa.me/?text=${encodeURIComponent(this.shareText())}" target="_blank" rel="noopener">${t("shareWa")}</a>
         <button class="gbtn ghost" data-a="copy">${t("shareCopy")}</button></div>
-      ${this.fameHtml(this.score > 0)}
+      ${this.fameHtml(true)}
       <ol class="hist">${rows}</ol>
       <div class="grow"><button class="gbtn" data-a="menu">${t("changeLevel")}</button><button class="gbtn primary" data-a="start">${t("again")}</button></div>`
     );

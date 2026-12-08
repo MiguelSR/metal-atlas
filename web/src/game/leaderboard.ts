@@ -43,6 +43,20 @@ export function gameIdOf(key: string): string | null {
   return match ? match[1]! : null;
 }
 
+/**
+ * The list with a score this browser just saved: board reads are cached for about 30 s, so a fresh score may be
+ * missing. A player's better entry wins; ranks are recounted (more points, then less time).
+ */
+export function withEntry(entries: readonly FameEntry[], mine: FameEntry, limit = 10): FameEntry[] {
+  const better = (a: FameEntry, b: FameEntry): number => b.points - a.points || a.ms - b.ms;
+  const own = entries.find((e) => e.name === mine.name);
+  if (own && better(own, mine) <= 0) return [...entries];
+  return [...entries.filter((e) => e !== own), mine]
+    .sort(better)
+    .slice(0, limit)
+    .map((e, i) => ({ ...e, rank: i + 1 }));
+}
+
 /** CheddaBoards nicknames: 3–16 ASCII letters, digits or underscores. */
 export function validAlias(alias: string): boolean {
   return /^\w{3,16}$/.test(alias) && /^[\x20-\x7e]*$/.test(alias);

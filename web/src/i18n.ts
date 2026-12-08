@@ -176,6 +176,7 @@ function english(nf: (n: number) => string) {
     shareCopied: "Copied!",
     shareNoCopy: "Couldn't copy",
     fameT: "Wall of fame",
+    famePts: (n: number) => `${n} ${plural(n, "point", "points")}`,
     famePh: "Your alias",
     fameSave: "Save score",
     fameHint:
@@ -486,6 +487,7 @@ function spanish(nf: (n: number) => string): Messages {
     shareCopied: "¡Copiado!",
     shareNoCopy: "No se pudo copiar",
     fameT: "Muro de la fama",
+    famePts: (n) => `${n} ${plural(n, "punto", "puntos")}`,
     famePh: "Tu alias",
     fameSave: "Guardar puntuación",
     fameHint:

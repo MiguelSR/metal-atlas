@@ -9,6 +9,7 @@ import {
   parseEntries,
   parseToken,
   validAlias,
+  withEntry,
 } from "../src/game/leaderboard";
 
 describe("wall of fame", () => {
@@ -33,6 +34,16 @@ describe("wall of fame", () => {
     expect(fameScore(53, 9_000_000)).toBeGreaterThan(fameScore(52, 0));
     expect(fameParts(fameScore(60, 125_400))).toEqual({ points: 60, ms: 125_400 });
     expect(fameParts(fameScore(7, 1e12))).toEqual({ points: 7, ms: 9_999_900 }); // capped at ~2.7 h
+  });
+
+  it("adds a just-saved score the cached list lacks", () => {
+    const e = (name: string, points: number, ms: number, rank = 0) => ({ rank, name, points, ms });
+    const list = [e("a", 50, 100, 1), e("b", 30, 100, 2)];
+    expect(withEntry(list, e("me", 40, 100))).toEqual([e("a", 50, 100, 1), e("me", 40, 100, 2), e("b", 30, 100, 3)]);
+    expect(withEntry(list, e("me", 50, 50))[0]).toEqual(e("me", 50, 50, 1));
+    expect(withEntry(list, e("a", 20, 100))).toEqual(list); // its better score stays
+    expect(withEntry([], e("me", 5, 9))).toEqual([e("me", 5, 9, 1)]);
+    expect(withEntry(list, e("me", 1, 1), 2)).toEqual(list);
   });
 
   it("parses boards and tokens", () => {
