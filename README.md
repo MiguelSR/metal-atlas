@@ -46,7 +46,7 @@ The page has **three modes**, switched with the small buttons next to the title 
 ### Game mode ("Name that band")
 
 - **10 rounds.** Each one starts with a 30-second clip of a song; type the band's name (suggestions appear as you type).
-- **Points:** a correct guess with no clues is worth 6 points. Each clue you reveal costs one, and a wrong guess reveals the next clue automatically. You can also switch to another song by the same band up to twice a round (three songs heard), for one point each; a round never goes below 0. The clues:
+- **Points:** a correct guess with no clues is worth 6 points. Each clue you reveal costs one, and a wrong guess reveals the next clue automatically. You can also switch to another song by the same band up to twice a round (three songs heard), for one point each; a round never goes below 0. The final screen shares the result Wordle style (a square per round: green 5–6, yellow 3–4, orange 1–2, black 0) on WhatsApp or by copying it. The clues:
   - Origin (city/area and country)
   - Year formed
   - Lineup

@@ -17,6 +17,7 @@ import {
   isCorrectGuess,
   nextClip,
   roundWorth,
+  shareGrid,
   suggestNames,
   verdictIndex,
 } from "./rules";
@@ -45,6 +46,20 @@ interface Round {
 }
 
 type Draw = { band: GameRow; tracks: Track[] } | { error: true } | null;
+
+/** Clipboard fallback for browsers that refuse the clipboard API: copy from a selected, invisible text area. */
+function copyBySelection(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.cssText = "position:fixed;opacity:0";
+  document.body.append(area);
+  area.select();
+  // deprecated, but still the only fallback where the clipboard API is refused
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  const copied = document.execCommand("copy");
+  area.remove();
+  return copied;
+}
 
 export class GameView {
   private readonly audio = new Audio();
@@ -309,6 +324,9 @@ export class GameView {
       case "test":
         playTestChord();
         break;
+      case "copy":
+        void this.copyResult(target.closest<HTMLElement>("[data-a]")!);
+        break;
     }
   }
 
@@ -362,6 +380,30 @@ export class GameView {
     this.element.querySelector(".eq")?.classList.toggle("on", !paused);
     const label = this.element.querySelector(".gst");
     if (label) label.textContent = this.playLabel();
+  }
+
+  /** The final result to share, Wordle style: level and score, a square per round, the site's address. */
+  private shareText(): string {
+    const t = this.t;
+    const url = location.href.split(/[?#]/)[0]!;
+    const level = this.levels()[this.level]![0];
+    return [
+      t("shareHead"),
+      t("shareLevel", level, this.score, ROUNDS * MAX_POINTS),
+      "",
+      shareGrid(this.history.map(([, points]) => points)),
+      "",
+      `${t("shareCta")} ${url}`,
+    ].join("\n");
+  }
+
+  private async copyResult(button: HTMLElement): Promise<void> {
+    const text = this.shareText();
+    const copied = await navigator.clipboard.writeText(text).then(
+      () => true,
+      () => copyBySelection(text),
+    );
+    button.textContent = this.t(copied ? "shareCopied" : "shareNoCopy");
   }
 
   // ---------- rendering ----------
@@ -487,6 +529,9 @@ export class GameView {
     return (
       this.header(t("final")) +
       `<div class="gfinal">${this.score}<small> / ${ROUNDS * MAX_POINTS}</small></div><p class="gtx">${verdict}</p>
+      <div class="gshare"><pre class="grid" aria-hidden="true">${shareGrid(this.history.map(([, p]) => p))}</pre>
+        <a class="gbtn wa" href="https://wa.me/?text=${encodeURIComponent(this.shareText())}" target="_blank" rel="noopener">${t("shareWa")}</a>
+        <button class="gbtn ghost" data-a="copy">${t("shareCopy")}</button></div>
       <ol class="hist">${rows}</ol>
       <div class="grow"><button class="gbtn" data-a="menu">${t("changeLevel")}</button><button class="gbtn primary" data-a="start">${t("again")}</button></div>`
     );

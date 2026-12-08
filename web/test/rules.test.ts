@@ -12,6 +12,7 @@ import {
   nextClip,
   normalizeName,
   roundWorth,
+  shareGrid,
   shuffled,
   suggestNames,
   verdictIndex,
@@ -67,6 +68,11 @@ describe("game rules", () => {
     expect(albumClue([], ["Greatest Hits", "Real Album"], ["x"], fixed(0))).toBe("Real Album");
     expect(albumClue([], [], ["x"])).toBe("—");
     expect(albumClue(["A", "B", "C"], [], ["A", "B"], fixed(0))).toBe("C");
+  });
+
+  it("draws the result as rows of squares", () => {
+    expect(shareGrid([6, 5, 4, 3, 2, 1, 0, 6, 6, 6])).toBe("🟩🟩🟨🟨🟧\n🟧⬛🟩🟩🟩");
+    expect(shareGrid([])).toBe("");
   });
 
   it("changes songs for a point each, never below zero", () => {

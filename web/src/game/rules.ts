@@ -126,6 +126,24 @@ export function nextClip<T extends { title: string; url: string }>(
   return pool[Math.floor(random() * pool.length)];
 }
 
+/** A round's points as a square: green 5–6, yellow 3–4, orange 1–2, black 0. */
+export function pointsSquare(points: number): string {
+  return points >= 5 ? "🟩" : points >= 3 ? "🟨" : points >= 1 ? "🟧" : "⬛";
+}
+
+/** The rounds as rows of squares, Wordle style (two rows of five for ten rounds). */
+export function shareGrid(points: readonly number[], perRow = 5): string {
+  const rows: string[] = [];
+  for (let i = 0; i < points.length; i += perRow)
+    rows.push(
+      points
+        .slice(i, i + perRow)
+        .map(pointsSquare)
+        .join(""),
+    );
+  return rows.join("\n");
+}
+
 /** Index of the verdict for a final score (0 = best). */
 export function verdictIndex(score: number, rounds = ROUNDS): number {
   const share = score / (rounds * MAX_POINTS);

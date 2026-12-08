@@ -48,6 +48,7 @@ Static site (https://miguelsr.js.org/metal-atlas/, repo `MiguelSR/metal-atlas`, 
 **Game design**
 - 10 rounds, 6 points max, each revealed clue −1, a wrong guess reveals the next clue. Clues (index): 0 origin (city/area + country), 1 year, 2 lineup, 3 album, 4 photo. A review passage was clue 2 until 2026-11-28 (removed at Metal Archives' request). **Random order per round**, only clues the band has; one clue in a spotlight card, earlier ones in a compact list.
 - **Song changes** (owner, 2026-12-08): up to `SONG_CHANGES` = 2 per round, −1 point each like a clue (`roundWorth`, never below 0), not one of the clue slots. The next clip skips songs already heard and other versions of the same title ("One (Live)"); a still-hidden album clue is re-picked to avoid every album heard. The answer lists every song heard.
+- **Share the result** (owner, 2026-12-08: WhatsApp, Wordle style): the final screen has a `wa.me/?text=` link and a copy button (clipboard API, with a selected-textarea fallback). Text: title, level and score, two rows of five squares (`shareGrid`), the site's address. A daily challenge (same bands for everyone) was proposed and set aside for now; it would make scores comparable and is what a real leaderboard would need.
 - Levels are relevance-rank slices (`game.LEVELS`), 6,000 bands in total.
 - Sound check button (synthesized chord) because players didn't realize music was playing.
 
