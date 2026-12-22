@@ -56,8 +56,8 @@ def start_date(state: dict | None, override: str | None) -> dt.datetime:
     return last - OVERLAP
 
 
-def read_changes(kind: str, since: dt.datetime, now: dt.datetime) -> dict[int, dt.datetime]:
-    """{band id: newest change} from one list ("created" or "modified")."""
+def read_changes(kind: str, since: dt.datetime, now: dt.datetime, links: dict[int, str]) -> dict[int, dt.datetime]:
+    """{band id: newest change} from one list ("created" or "modified"); adds each band's page address to ``links``."""
     changed: dict[int, dt.datetime] = {}
     for year, month in months(since, now):
         start, total = 0, None
@@ -73,6 +73,8 @@ def read_changes(kind: str, since: dt.datetime, now: dt.datetime) -> dict[int, d
                     reached_since = True
                     break
                 changed[band_id] = max(changed.get(band_id, when), when)
+                if link := ma.band_link_in(row[1]):
+                    links.setdefault(band_id, link)
             print(
                 f"  {kind} {year}-{month:02d}: {min(start + PAGE, total)}/{total} read, {len(changed)} bands",
                 flush=True,
@@ -124,8 +126,8 @@ class DatasetUpdater:
         self.by_id = {b["id"]: b for b in bands}
         self.changes = BandChanges()
 
-    def refresh(self, band_id: int) -> None:
-        page = fetch(ma.band_url(band_id))
+    def refresh(self, band_id: int, link: str | None = None) -> None:
+        page = fetch(link or ma.band_url(band_id))
         if page is None:  # 404: deleted from Metal Archives
             if self.by_id.pop(band_id, None) is not None:
                 self.changes.removed += 1
@@ -195,7 +197,8 @@ def main(argv: list[str] | None = None) -> None:
     since = start_date(state, args.since)
     last = dt.datetime.fromisoformat(state["since"]) if state and not args.since else None
     print(f"changes since {since:%Y-%m-%d %H:%M} (Metal Archives time)", flush=True)
-    new, modified = read_changes("created", since, now), read_changes("modified", since, now)
+    links: dict[int, str] = {}
+    new, modified = read_changes("created", since, now, links), read_changes("modified", since, now, links)
     todo = sorted(changed_after(new, last) | changed_after(modified, last))
     print(f"{len(new)} new, {len(modified)} updated -> {len(todo)} bands to download", flush=True)
     found = read_new_reviews(since, now, known_review_keys())
@@ -206,7 +209,7 @@ def main(argv: list[str] | None = None) -> None:
     updater = DatasetUpdater(read_json(paths.DATASET))
     started = time.time()
     for n, band_id in enumerate(todo, 1):
-        updater.refresh(band_id)
+        updater.refresh(band_id, links.get(band_id))
         if n % 100 == 0:
             eta = (time.time() - started) / n * (len(todo) - n)
             print(f"  {n}/{len(todo)} band pages, about {eta / 60:.0f} min left", flush=True)

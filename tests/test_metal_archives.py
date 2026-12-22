@@ -88,6 +88,13 @@ def test_parse_aka_matches_the_band_id():
     assert ma.parse_aka(rows, 999) == (None, None)
 
 
+def test_band_link_is_the_address_given_by_the_list():
+    link = "https://www.metal-archives.com/bands/Idmon%27s_Aegis/3540550811"
+    assert ma.band_link_in(f'<a href="{link}">Idmon</a>') == link
+    assert ma.band_link_in('<a href="https://elsewhere.example/bands/X/1">X</a>') is None
+    assert ma.band_link_in("") is None
+
+
 def test_urls():
     assert ma.band_url(84) == "https://www.metal-archives.com/bands/_/84"
     assert "selection/2026-01/by/modified" in ma.changes_url("modified", 2026, 1, 0)

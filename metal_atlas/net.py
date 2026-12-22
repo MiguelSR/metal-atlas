@@ -20,8 +20,9 @@ class FetchError(RuntimeError):
 
 
 def _curl(url: str, *, ajax: bool = False, user_agent: str | None = USER_AGENT) -> tuple[int, str]:
-    """One GET request: (HTTP status, body). Status 0 means no response at all."""
-    cmd = ["curl", "-s", "--max-time", "120", "-w", "\n%{http_code}"]
+    """One GET, following redirects: (final HTTP status, body). Status 0 means no response at all."""
+    cmd = ["curl", "-s", "-L", "--max-redirs", "3", "--proto-redir", "=https", "--globoff"]
+    cmd += ["--max-time", "120", "-w", "\n%{http_code}"]
     if user_agent:
         cmd += ["-A", user_agent]
     if ajax:

@@ -16,6 +16,7 @@ STATUSES = ("Active", "On hold", "Split-up", "Unknown", "Changed name", "Dispute
 NO_LABEL = "000INDIE000"  # what the dataset stores for unsigned bands
 
 _BAND_ID = re.compile(r'/bands/[^"]*/(\d+)"')
+_BAND_LINK = re.compile(r'href="(https://www\.metal-archives\.com/bands/[^"]+/\d+)"')
 _MONTHS = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1)}
 
 
@@ -27,6 +28,8 @@ def _page_query(start: int, length: int = 200) -> str:
 
 
 def band_url(band_id: int) -> str:
+    """A band page by id alone. Since 2026-12-16 it redirects to /bands/<Name>/<id> (a second request): use the
+    link its lists give (`band_link_in`) when there is one."""
     return f"{BASE}/bands/_/{band_id}"
 
 
@@ -81,6 +84,12 @@ def band_id_in(fragment: str) -> int | None:
     """The band id of the first band link in an HTML fragment."""
     m = _BAND_ID.search(fragment or "")
     return int(m.group(1)) if m else None
+
+
+def band_link_in(fragment: str) -> str | None:
+    """The address of the first band link in an HTML fragment (/bands/<Name>/<id>, which doesn't redirect)."""
+    m = _BAND_LINK.search(fragment or "")
+    return html.unescape(m.group(1)) if m else None
 
 
 _SEARCH_NAME = re.compile(r'<a href="([^"]+)">(.*?)</a>\s*(?:\(<strong>a\.k\.a\.</strong>\s*(.*?)\))?\s*<!--', re.S)
